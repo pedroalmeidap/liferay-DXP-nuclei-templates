@@ -1,0 +1,71 @@
+id: liferay-api-documentation-exposure
+
+info:
+  name: Liferay DXP - Exposição de Documentação de API
+  author: pedroalmeida
+  severity: low
+  description: |
+    Verifica se a documentação de APIs (Swagger/OpenAPI e JSONWS) está acessível publicamente.
+    A exposição de documentação de API pode revelar endpoints sensíveis, parâmetros e estrutura da aplicação.
+  reference:
+    - https://learn.liferay.com/w/dxp/headless-delivery/consuming-apis/consuming-rest-services
+  classification:
+    cvss-metrics: CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:N/A:N
+    cvss-score: 5.3
+    cwe-id: CWE-200
+  metadata:
+    verified: true
+    max-request: 6
+  tags: liferay,api,exposure,documentation,swagger,jsonws
+
+http:
+  - method: GET
+    path:
+      - "{{BaseURL}}/o/api"
+      - "{{BaseURL}}/o/api?endpoint=http://{{Hostname}}/o/headless-admin-user/v1.0/openapi.json"
+      - "{{BaseURL}}/api/jsonws"
+      - "{{BaseURL}}/api/jsonws?discover"
+      - "{{BaseURL}}/o/headless-admin-user/v1.0/openapi.json"
+      - "{{BaseURL}}/o/headless-admin-user/v1.0/openapi.yaml"
+
+    stop-at-first-match: false
+
+    matchers:
+      - type: dsl
+        name: swagger-ui-detected
+        dsl:
+          - 'status_code == 200'
+          - 'contains(body, "Swagger UI") || contains(body, "swagger-ui") || contains(body, "openapi")'
+        condition: and
+
+      - type: dsl
+        name: jsonws-console-detected
+        dsl:
+          - 'status_code == 200'
+          - 'contains(body, "JSON Web Service") || contains(body, "api/jsonws") || contains(body, "Liferay.Service")'
+        condition: and
+
+      - type: dsl
+        name: openapi-spec-exposed
+        dsl:
+          - 'status_code == 200'
+          - 'contains(content_type, "application/json") || contains(content_type, "application/yaml")'
+          - 'contains(body, "\"openapi\"") || contains(body, "\"swagger\"") || contains(body, "paths:")'
+        condition: and
+
+    extractors:
+      - type: regex
+        name: api-endpoints
+        part: body
+        regex:
+          - '"/o/[a-z\-]+/v[0-9]+\.[0-9]+'
+          - '"/api/jsonws/[a-z/\-]+"'
+        group: 0
+
+      - type: json
+        name: openapi-info
+        part: body
+        json:
+          - '.info.title'
+          - '.info.version'
+          - '.servers[].url'

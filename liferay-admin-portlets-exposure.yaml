@@ -1,0 +1,88 @@
+id: liferay-admin-portlets-exposure
+
+info:
+  name: Liferay DXP - Exposição de Portlets Administrativos
+  author: pedroalmeida
+  severity: high
+  description: |
+    Testa o acesso a portlets administrativos do Liferay através de manipulação de parâmetros de URL.
+    Acesso não autorizado a esses portlets pode permitir visualização ou modificação de configurações sensíveis.
+  reference:
+    - https://liferay.dev/blogs/-/blogs/understanding-liferay-portlet-urls
+  classification:
+    cvss-metrics: CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:L/A:N
+    cvss-score: 8.2
+    cwe-id: CWE-862
+  metadata:
+    verified: true
+    max-request: 12
+  tags: liferay,portlet,admin,exposure,misconfig
+
+http:
+  - method: GET
+    path:
+      # Users Admin Portlet
+      - "{{BaseURL}}/group/control_panel/manage?p_p_id=com_liferay_users_admin_web_portlet_UsersAdminPortlet&p_p_lifecycle=0&p_p_state=maximized"
+      - "{{BaseURL}}/web/guest/home?p_p_id=com_liferay_users_admin_web_portlet_UsersAdminPortlet&p_p_lifecycle=0&p_p_state=maximized"
+
+      # Server Admin Portlet
+      - "{{BaseURL}}/group/control_panel/manage?p_p_id=com_liferay_server_admin_web_portlet_ServerAdminPortlet&p_p_lifecycle=0&p_p_state=maximized"
+      - "{{BaseURL}}/web/guest/home?p_p_id=com_liferay_server_admin_web_portlet_ServerAdminPortlet&p_p_lifecycle=0&p_p_state=maximized"
+
+      # Document Library Admin
+      - "{{BaseURL}}/group/control_panel/manage?p_p_id=com_liferay_document_library_web_portlet_DLAdminPortlet&p_p_lifecycle=0&p_p_state=maximized"
+      - "{{BaseURL}}/web/guest/home?p_p_id=com_liferay_document_library_web_portlet_DLAdminPortlet&p_p_lifecycle=0&p_p_state=maximized"
+
+      # System Settings
+      - "{{BaseURL}}/group/control_panel/manage?p_p_id=com_liferay_configuration_admin_web_portlet_SystemSettingsPortlet&p_p_lifecycle=0"
+
+      # Portal Settings
+      - "{{BaseURL}}/group/control_panel/manage?p_p_id=com_liferay_portal_settings_web_portlet_PortalSettingsPortlet&p_p_lifecycle=0"
+
+      # Role Management
+      - "{{BaseURL}}/group/control_panel/manage?p_p_id=com_liferay_roles_admin_web_portlet_RolesAdminPortlet&p_p_lifecycle=0&p_p_state=maximized"
+
+      # Password Policies
+      - "{{BaseURL}}/group/control_panel/manage?p_p_id=com_liferay_password_policies_admin_web_portlet_PasswordPoliciesAdminPortlet&p_p_lifecycle=0"
+
+      # Organization Admin
+      - "{{BaseURL}}/group/control_panel/manage?p_p_id=com_liferay_users_admin_web_portlet_UsersAdminPortlet&p_p_lifecycle=0&p_p_mode=view&_com_liferay_users_admin_web_portlet_UsersAdminPortlet_mvcRenderCommandName=/users_admin/view_organizations"
+
+    stop-at-first-match: false
+
+    matchers-condition: and
+
+    matchers:
+      - type: status
+        status:
+          - 200
+
+      - type: word
+        part: body
+        words:
+          - "UsersAdminPortlet"
+          - "ServerAdminPortlet"
+          - "DLAdminPortlet"
+          - "SystemSettingsPortlet"
+          - "PortalSettingsPortlet"
+          - "RolesAdminPortlet"
+          - "PasswordPoliciesAdminPortlet"
+          - "control_panel"
+        condition: or
+
+      - type: word
+        part: body
+        negative: true
+        words:
+          - "You do not have the required permissions"
+          - "you-do-not-have-the-roles-required"
+          - "Access Denied"
+          - "portlet-not-found"
+
+    extractors:
+      - type: regex
+        name: portlet-id-found
+        part: body
+        regex:
+          - 'p_p_id=(com_liferay_[a-z_]+_portlet_[a-zA-Z]+)'
+        group: 1

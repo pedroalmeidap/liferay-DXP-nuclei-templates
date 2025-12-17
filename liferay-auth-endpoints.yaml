@@ -1,0 +1,90 @@
+id: liferay-auth-endpoints
+
+info:
+  name: Liferay DXP - Endpoints de Autenticação e Auto-Registro
+  author: pedroalmeida
+  severity: medium
+  description: |
+    Identifica endpoints de autenticação expostos e verifica possíveis misconfigurations
+    que permitam bypass de restrições de cadastro ou criação não autorizada de contas.
+  reference:
+    - https://learn.liferay.com/w/dxp/installation-and-upgrades/securing-liferay/authentication-basics
+  classification:
+    cvss-metrics: CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:L/A:N
+    cvss-score: 6.5
+    cwe-id: CWE-284
+  metadata:
+    verified: true
+    max-request: 10
+  tags: liferay,auth,misconfig,registration
+
+http:
+  - method: GET
+    path:
+      # Login endpoints
+      - "{{BaseURL}}/c/portal/login"
+      - "{{BaseURL}}/web/guest/home?p_p_id=com_liferay_login_web_portlet_LoginPortlet"
+
+      # Registration/Sign-up endpoints
+      - "{{BaseURL}}/c/portal/create_account"
+      - "{{BaseURL}}/web/guest/home?p_p_id=com_liferay_login_web_portlet_LoginPortlet&p_p_lifecycle=0&p_p_state=maximized&p_p_mode=view&saveLastPath=false&_com_liferay_login_web_portlet_LoginPortlet_mvcRenderCommandName=/login/create_account"
+
+      # Forgot password
+      - "{{BaseURL}}/c/portal/update_password"
+      - "{{BaseURL}}/web/guest/home?p_p_id=com_liferay_login_web_portlet_LoginPortlet&p_p_lifecycle=0&_com_liferay_login_web_portlet_LoginPortlet_mvcRenderCommandName=/login/forgot_password"
+
+      # Authentication API endpoints
+      - "{{BaseURL}}/api/jsonws/user/add-user"
+      - "{{BaseURL}}/o/headless-admin-user/v1.0/user-accounts"
+
+      # OAuth/SSO endpoints
+      - "{{BaseURL}}/c/portal/oauth"
+      - "{{BaseURL}}/o/oauth2/authorize"
+
+    stop-at-first-match: false
+
+    matchers:
+      - type: dsl
+        name: login-portlet-exposed
+        dsl:
+          - 'status_code == 200'
+          - 'contains(body, "com_liferay_login_web_portlet_LoginPortlet") || contains(body, "Sign In")'
+        condition: and
+
+      - type: dsl
+        name: registration-enabled
+        dsl:
+          - 'status_code == 200'
+          - 'contains(body, "create_account") || contains(body, "Create Account") || contains(body, "Sign Up")'
+        condition: and
+
+      - type: dsl
+        name: password-reset-exposed
+        dsl:
+          - 'status_code == 200'
+          - 'contains(body, "forgot_password") || contains(body, "Forgot Password")'
+        condition: and
+
+      - type: dsl
+        name: user-creation-api-exposed
+        dsl:
+          - 'status_code == 200 || status_code == 405'
+          - 'contains(body, "add-user") || contains(body, "user-accounts")'
+        condition: and
+
+    extractors:
+      - type: regex
+        name: auth-forms
+        part: body
+        regex:
+          - '<form[^>]*action="[^"]*(/c/portal/login|/j_security_check|create_account)[^"]*"'
+          - 'mvcRenderCommandName=(/login/[a-z_]+)'
+        group: 1
+
+      - type: regex
+        name: csrf-tokens
+        part: body
+        regex:
+          - 'p_auth=([a-zA-Z0-9]+)'
+          - 'authenticity_token["\s:]+([a-zA-Z0-9]+)'
+        group: 1

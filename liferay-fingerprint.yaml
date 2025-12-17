@@ -1,0 +1,75 @@
+id: liferay-fingerprint
+
+info:
+  name: Liferay DXP Portal - Fingerprinting e Detecção de Versão
+  author: pedroalmeida
+  severity: info
+  description: |
+    Identifica instâncias do Liferay DXP Portal através de headers HTTP, código fonte e endpoints específicos.
+    Extrai informações sobre versão, build number e configurações expostas.
+  reference:
+    - https://liferay.dev/
+  metadata:
+    verified: true
+    max-request: 4
+  tags: liferay,detection,fingerprint
+
+http:
+  - method: GET
+    path:
+      - "{{BaseURL}}"
+      - "{{BaseURL}}/c/portal/login"
+      - "{{BaseURL}}/api/jsonws/portal/get-build-number"
+      - "{{BaseURL}}/o/headless-admin-user/v1.0/user-accounts"
+
+    stop-at-first-match: false
+    matchers-condition: or
+
+    matchers:
+      - type: word
+        name: liferay-header-detection
+        part: header
+        words:
+          - "Liferay-Portal"
+        case-insensitive: true
+
+      - type: regex
+        name: liferay-footer-version
+        part: body
+        regex:
+          - 'Liferay.*?([0-9]+\.[0-9]+\.[0-9]+)'
+          - 'Liferay DXP'
+
+      - type: word
+        name: liferay-login-portal
+        part: body
+        words:
+          - "com_liferay_login_web_portlet_LoginPortlet"
+          - "Liferay.ThemeDisplay"
+
+      - type: status
+        name: jsonws-endpoint-accessible
+        status:
+          - 200
+
+    extractors:
+      - type: regex
+        name: version-extractor
+        part: body
+        group: 1
+        regex:
+          - 'Liferay.*?([0-9]+\.[0-9]+\.[0-9]+)'
+          - 'Build ([0-9]+)'
+
+      - type: kval
+        name: liferay-header-value
+        part: header
+        kval:
+          - Liferay_Portal
+
+      - type: json
+        name: build-number-json
+        part: body
+        json:
+          - '.buildNumber'
+          - '.exception'
