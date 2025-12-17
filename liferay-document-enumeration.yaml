@@ -1,0 +1,90 @@
+id: liferay-document-enumeration
+
+info:
+  name: Liferay DXP - Enumeração de Documentos e Arquivos
+  author: pedroalmeida
+  severity: medium
+  description: |
+    Testa a capacidade de enumerar documentos e arquivos através das APIs do Liferay.
+    Pode expor documentos sensíveis, estrutura de pastas e metadados de arquivos.
+  reference:
+    - https://learn.liferay.com/w/dxp/content-authoring-and-management/documents-and-media
+  classification:
+    cvss-metrics: CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:L/I:N/A:N
+    cvss-score: 4.3
+    cwe-id: CWE-284
+  metadata:
+    verified: true
+    max-request: 8
+  tags: liferay,documents,enumeration,file-disclosure
+
+http:
+  - method: GET
+    path:
+      # Listar documentos de um site (precisa do siteId)
+      - "{{BaseURL}}/o/headless-delivery/v1.0/sites/20121/documents"
+      - "{{BaseURL}}/o/headless-delivery/v1.0/sites/20122/documents"
+      - "{{BaseURL}}/o/headless-delivery/v1.0/sites/20123/documents?pageSize=100"
+
+      # Listar pastas de documentos
+      - "{{BaseURL}}/o/headless-delivery/v1.0/sites/20121/document-folders"
+      - "{{BaseURL}}/o/headless-delivery/v1.0/sites/20122/document-folders"
+
+      # Endpoint JSONWS legado
+      - "{{BaseURL}}/api/jsonws/dlapp/get-file-entries?repositoryId=20121&folderId=0"
+
+      # Buscar documentos específicos
+      - "{{BaseURL}}/o/headless-delivery/v1.0/documents?search=.pdf"
+      - "{{BaseURL}}/o/headless-delivery/v1.0/documents?search=confidential"
+
+    stop-at-first-match: false
+
+    matchers-condition: and
+
+    matchers:
+      - type: status
+        status:
+          - 200
+
+      - type: word
+        part: body
+        words:
+          - '"items"'
+          - '"contentUrl"'
+          - '"fileName"'
+          - '"title"'
+          - '"documentFolderId"'
+        condition: or
+
+      - type: word
+        part: header
+        words:
+          - "application/json"
+
+    extractors:
+      - type: json
+        name: document-metadata
+        part: body
+        json:
+          - '.items[].id'
+          - '.items[].title'
+          - '.items[].fileName'
+          - '.items[].contentUrl'
+          - '.items[].encodingFormat'
+          - '.items[].sizeInBytes'
+          - '.items[].creator.name'
+          - '.items[].dateCreated'
+
+      - type: regex
+        name: file-urls
+        part: body
+        regex:
+          - '"contentUrl"\s*:\s*"([^"]+)"'
+        group: 1
+
+      - type: regex
+        name: file-extensions
+        part: body
+        regex:
+          - '"fileName"\s*:\s*"[^"]+\.(pdf|doc|docx|xls|xlsx|zip|sql|bak|conf|xml|json)"'
+        group: 1
